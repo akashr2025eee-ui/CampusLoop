@@ -20,10 +20,15 @@ await connectDB();
 
 const app = express();
 const server = http.createServer(app);
-const allowedOrigin = process.env.CLIENT_URL || "http://localhost:5173";
-const io = new Server(server, { cors: { origin: allowedOrigin, methods: ["GET", "POST"] } });
+const allowedOrigins = new Set([process.env.CLIENT_URL || "http://localhost:5173"]);
+if (process.env.NODE_ENV !== "production") {
+  allowedOrigins.add("http://localhost:5173");
+  allowedOrigins.add("http://127.0.0.1:5173");
+}
+const corsOrigins = [...allowedOrigins];
+const io = new Server(server, { cors: { origin: corsOrigins, methods: ["GET", "POST"] } });
 app.set("io", io);
-app.use(cors({ origin: allowedOrigin }));
+app.use(cors({ origin: corsOrigins }));
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use("/uploads", express.static(path.resolve("uploads")));

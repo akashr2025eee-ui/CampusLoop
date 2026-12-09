@@ -1,8 +1,6 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
 import { models } from "../models/Content.js";
 import User from "../models/User.js";
-import { openRouter } from "../config/ai.js";
 import { allowRoles, protect } from "../middleware/auth.js";
 
 const router = Router();
@@ -52,53 +50,6 @@ function eventDeadlineError(dateValue, deadlineValue) {
 }
 
 router.use(protect);
-router.post("/events/discover", rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false }), async (req, res) => {
-  const query = typeof req.body?.query === "string" ? req.body.query.trim() : "";
-  if (!query) return res.status(400).json({ message: "Tell us what kind of college events you're looking for." });
-  if (query.length > 300) return res.status(400).json({ message: "Your search must be 300 characters or fewer." });
-  if (!openRouter) return res.status(503).json({ message: "AI event search is not configured. Add an OpenRouter API key to the backend environment." });
-
-  try {
-    const completion = await openRouter.chat.completions.create({
-      model: process.env.OPENROUTER_EVENT_MODEL || "openrouter/auto",
-      plugins: [{ id: "web", max_results: 8 }],
-      temperature: 0.2,
-      max_tokens: 1000,
-      messages: [
-        {
-          role: "system",
-          content: "You help students discover college events in Tamil Nadu, India. Use current web search results only. Recommend only events with a credible source, clearly distinguish confirmed details from missing details, and never invent event names, dates, venues, fees, or registration links. Prefer events that have not yet happened. If you cannot verify any upcoming events, say so plainly. Keep the answer concise and include a numbered source reference like [1] for each event."
-        },
-        {
-          role: "user",
-          content: `Find college events in Tamil Nadu matching these preferences: ${query}. Include the event date, city or venue, and registration details when verified. Cite each result.`
-        }
-      ]
-    });
-    const message = completion.choices[0]?.message;
-    const citations = (message?.annotations || [])
-      .filter((annotation) => annotation.type === "url_citation" && annotation.url_citation?.url)
-      .map(({ url_citation: citation }) => {
-        try {
-          const url = new URL(citation.url);
-          return url.protocol === "https:" || url.protocol === "http:"
-            ? { title: citation.title || url.hostname, url: url.href }
-            : null;
-        } catch {
-          return null;
-        }
-      })
-      .filter((citation, index, sources) => citation && sources.findIndex((source) => source?.url === citation.url) === index);
-    res.json({
-      answer: typeof message?.content === "string" ? message.content : "No event results were returned. Please try another search.",
-      citations,
-      searchedAt: new Date().toISOString()
-    });
-  } catch (error) {
-    console.error("OpenRouter event discovery failed:", error.message);
-    res.status(502).json({ message: "AI event search is temporarily unavailable. Please try again shortly." });
-  }
-});
 router.patch("/notifications/read-all", async (req, res, next) => {
   try {
     await models.Notification.updateMany({ recipient: req.user.id }, { read: true });

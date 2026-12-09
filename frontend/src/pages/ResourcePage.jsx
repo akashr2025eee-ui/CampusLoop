@@ -38,26 +38,8 @@ export default function ResourcePage({ type }) {
   const [replyingTo, setReplyingTo] = useState(null);
   const [openClub, setOpenClub] = useState(null);
   const [participantsOpen, setParticipantsOpen] = useState({});
-  const [eventSearch, setEventSearch] = useState("");
-  const [eventDiscovery, setEventDiscovery] = useState(null);
-  const [eventDiscoveryError, setEventDiscoveryError] = useState("");
-  const [discoveringEvents, setDiscoveringEvents] = useState(false);
   const canCreate = !config.roles || config.roles.includes(user?.role);
   const title = config.title;
-  async function discoverEvents(event) {
-    event.preventDefault();
-    setDiscoveringEvents(true);
-    setEventDiscoveryError("");
-    setEventDiscovery(null);
-    try {
-      const { data } = await api.post("/events/discover", { query: eventSearch });
-      setEventDiscovery(data);
-    } catch (requestError) {
-      setEventDiscoveryError(getError(requestError));
-    } finally {
-      setDiscoveringEvents(false);
-    }
-  }
   const fetchItems = useCallback(async (search = query, activeFilters = filters) => {
     setLoading(true); setError("");
     try {
@@ -163,13 +145,6 @@ export default function ResourcePage({ type }) {
     {showForm && <form className="create-card" onSubmit={create}><div className="create-card-head"><div><span className="section-kicker">SHARE WITH YOUR COMMUNITY</span><h2>{config.create}</h2></div><button type="button" className="icon-btn" onClick={() => setShowForm(false)} aria-label="Close"><X size={18}/></button></div><div className="create-form-grid">
       {config.fields.map((field) => <label key={field.key} className={field.multiline ? "field-wide" : ""}>{field.label}{field.type === "select" ? <select required={field.required} value={form[field.key] ?? field.options[0]} onChange={(e) => setForm({ ...form, [field.key]: e.target.value })}>{field.options.map((option) => <option key={option} value={option}>{option}</option>)}</select> : field.type === "checkbox" ? <span className="checkbox-input"><input type="checkbox" checked={Boolean(form[field.key])} onChange={(e) => setForm({ ...form, [field.key]: e.target.checked })}/> Pin to the top of announcements</span> : field.type === "file" ? <input type="file" accept={field.accept} required={field.required} onChange={(e) => setForm({ ...form, [field.key]: e.target.files?.[0] })}/> : field.multiline ? <textarea required={field.required} rows="4" placeholder="Share a little more..." value={form[field.key] || ""} onChange={(e) => setForm({ ...form, [field.key]: e.target.value })}/> : <input required={field.required} type={field.type || "text"} min={field.type === "number" ? "0" : field.type === "datetime-local" ? new Date().toISOString().slice(0, 16) : undefined} placeholder={field.placeholder || ""} value={form[field.key] || ""} onChange={(e) => setForm({ ...form, [field.key]: e.target.value })}/>}</label>)}
       </div><div className="create-card-actions"><span>Be kind. This is your community.</span><button className="primary-btn" disabled={submitting}>{submitting ? <><span className="spinner spinner-light"/> Publishing…</> : <><Send size={15}/> Publish</>}</button></div></form>}
-    {type === "events" && <section className="event-discovery-card">
-     <div className="event-discovery-heading"><span className="event-discovery-icon"><Sparkles size={18}/></span><div><span className="section-kicker">AI-POWERED WEB SEARCH</span><h2>Discover college events across Tamil Nadu</h2><p>Find public events by city, topic, or date. Results include links to their sources.</p></div></div>
-     <form className="event-discovery-form" onSubmit={discoverEvents}><label htmlFor="event-discovery-query">What are you looking for?</label><div><input id="event-discovery-query" maxLength={300} placeholder="e.g. Hackathons in Chennai this month or cultural fests in Coimbatore" value={eventSearch} onChange={(event) => setEventSearch(event.target.value)} required/><button className="primary-btn" disabled={discoveringEvents}>{discoveringEvents ? <><span className="spinner spinner-light"/> Searching…</> : <><Search size={15}/> Find events</>}</button></div></form>
-     {eventDiscoveryError && <p className="event-discovery-error" role="alert">{eventDiscoveryError}</p>}
-     {discoveringEvents && <div className="event-discovery-loading" role="status"><span className="spinner"/> Searching current public listings…</div>}
-     {eventDiscovery && <div className="event-discovery-result" aria-live="polite"><p>{eventDiscovery.answer}</p>{eventDiscovery.citations?.length > 0 && <div className="event-discovery-sources"><b>Sources</b>{eventDiscovery.citations.map((source) => <a href={source.url} key={source.url} target="_blank" rel="noopener noreferrer">{source.title}<ArrowUpRight size={13}/></a>)}</div>}<small>Search results may change. Confirm event details with the organizer before attending.</small></div>}
-    </section>}
     <div className="resource-toolbar"><div className="resource-count">{loading ? "Gathering the latest..." : <><b>{items.length}</b> {items.length === 1 ? "update" : "updates"} from your campus</>}</div><div className="resource-toolbar-actions">{config.filters?.map((field) => field.options ? <select aria-label={field.label} key={field.key} value={filters[field.key] || ""} onChange={(e) => setFilters({ ...filters, [field.key]: e.target.value })}><option value="">{field.label}</option>{field.options.map((option) => <option value={option} key={option}>{option}</option>)}</select> : <input key={field.key} aria-label={`Filter by ${field.label.toLowerCase()}`} placeholder={field.label} value={filters[field.key] || ""} onChange={(e) => setFilters({ ...filters, [field.key]: e.target.value })}/>)}<form className="resource-search" onSubmit={(e) => { e.preventDefault(); setSearchParams(query ? { search: query } : {}); }}><Search size={16}/><input aria-label={`Search ${title}`} placeholder={`Search ${title.toLowerCase()}...`} value={query} onChange={(e) => setQuery(e.target.value)}/><button type="submit">Search</button></form></div></div>
     {loading ? <div className="resource-loading"><span className="spinner"/> Bringing your campus to you...</div> : items.length === 0 ? <div className="empty-state"><div className="empty-icon"><SparklesIcon type={type}/></div><span className="section-kicker">A LITTLE QUIET AROUND HERE</span><h2>No {title.toLowerCase()} just yet.</h2><p>{query ? "Try a different search or clear your filters." : "Be the first to share something with your campus community."}</p>{canCreate && config.create && <button className="secondary-btn" onClick={() => setShowForm(true)}><Plus size={16}/> {config.create}</button>}</div> :
       <div className={type === "feed" ? "feed-list" : "resource-grid"}>
